@@ -1,0 +1,76 @@
+{
+  "$schema": "https://homelab-ngx.com/schema/stack-1.json",
+  "version": "1.1",
+  "name": "gitea",
+  "description": "Gitea self-hosted Git server with HTTP and SSH access.",
+  "nixpkgs": "nixos-unstable",
+  "services": [
+    {
+      "unit": "gitea.service",
+      "label": "Gitea",
+      "description": "Self-hosted Git service with code review, team collaboration and package registry.",
+      "upstream": "https://gitea.com",
+      "package": "config.services.gitea.package"
+    },
+    { "unit": "postgresql.service", "label": "PostgreSQL", "upstream": "https://www.postgresql.org" }
+  ],
+  "grants": {
+    "routes": [
+      { "host": "git", "port": 3000, "max_body": "1GB", "reason": "Gitea web interface, Git over HTTPS, Git LFS and package uploads." }
+    ],
+    "ports": [
+      { "port": 222, "stack_port": 2222, "from": ["lan", "$SSH_CLIENTS"], "reason": "Git over SSH via Gitea's built-in SSH server." }
+    ]
+  },
+  "variables": [
+    {
+      "name": "DATA_DIR",
+      "kind": "path",
+      "required": true,
+      "mount": "/pool/gitea",
+      "owner": "gitea",
+      "group": "gitea",
+      "description": "Git repositories, LFS objects, attachments, packages and SSH host keys. The stack's gitea user and group take its owner and group."
+    },
+    {
+      "name": "SSH_CLIENTS",
+      "kind": "address",
+      "description": "Who else may connect to Git over SSH on port 222, besides the LAN: the VPN, the tailnet or other addresses."
+    },
+    {
+      "name": "ADMIN_PASSWORD",
+      "kind": "secret",
+      "description": "Password for the initial admin account. Unset, the stack makes a random one at the first start and writes it to /var/lib/gitea/first-admin-password."
+    },
+    {
+      "name": "OIDC_ISSUER_URL",
+      "kind": "env",
+      "description": "Your OIDC provider's issuer URL, such as https://auth.example.com. Set it with the two below to sign in through the provider."
+    },
+    { "name": "OIDC_CLIENT_ID", "kind": "env", "description": "The client ID the provider gave Gitea." },
+    { "name": "OIDC_CLIENT_SECRET", "kind": "secret", "description": "The client secret the provider gave Gitea." }
+  ],
+  "backup": {
+    "prepare": "postgresqlBackup-gitea.service",
+    "folders": [
+      { "label": "Database dump", "path": "/var/backup/postgresql" },
+      {
+        "label": "Gitea data",
+        "variable": "DATA_DIR",
+        "exclude": [
+          { "pattern": "/data/indexers/**", "reason": "Search indexes. Gitea rebuilds them." },
+          { "pattern": "/data/queues/**", "reason": "Transient background queues." },
+          { "pattern": "/data/sessions/**", "reason": "Active browser sessions." },
+          { "pattern": "/data/tmp/**", "reason": "Temporary files." },
+          { "pattern": "/data/repo-archive/**", "reason": "Cached repository archives. Gitea builds them again." }
+        ]
+      },
+      {
+        "label": "Gitea secrets",
+        "path": "/var/lib/gitea/custom/conf",
+        "exclude": [{ "pattern": "/app.ini", "reason": "Generated from the stack at every start." }]
+      }
+    ]
+  },
+  "health": { "http": { "port": 3000, "path": "/api/healthz" } }
+}
