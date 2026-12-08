@@ -54,7 +54,7 @@ Any provider that serves `/.well-known/openid-configuration` works.
 3. Set `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` on the stack's page, or with
    `homelab stacks var set gitea <NAME> --value-stdin`.
 4. Restart `gitea.service` on the stack's page, or run
-   `homelab services restart gitea`.
+   `homelab services restart gitea-gitea`.
 
 Pass `--secret` when setting `OIDC_CLIENT_SECRET` from the CLI. All three
 variables must be set, or Gitea starts without the stack-managed `OIDC` source.
@@ -86,7 +86,8 @@ attachments, packages and SSH host keys), and `/var/lib/gitea/custom/conf`
 
 To restore:
 
-1. Stop `gitea.service` on the stack's page, or run `homelab services stop gitea`.
+1. Stop `gitea.service` on the stack's page, or run
+   `homelab services stop gitea-gitea`.
 2. Restore the three folders from your backup.
 3. Replace the `gitea` database from the dump in `/var/backup/postgresql`.
 4. Start `gitea.service` again.
